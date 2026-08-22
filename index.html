@@ -129,7 +129,7 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
     <div id="syncMsg" class="inline-note"></div>
   </div>
 </div>
-<div class="inline-note" style="margin-top:10px">Admin setup: 1) Create free project at supabase.com → 2) Run <code>supabase.sql</code> in SQL Editor → 3) Auth → Providers → enable Email + Google (add redirect <code>https://hi-mavis.github.io/mycashculator/</code>) → 4) Paste URL & anon key into <code>DEFAULT_SB_URL/KEY</code> in <code>index.html</code> and deploy. Visitors then just Sign in — no setup.</div>
+<div class="inline-note" style="margin-top:10px">Admin setup: 1) Create free project at supabase.com → 2) Run <code>supabase.sql</code> in SQL Editor → 3) Auth → Providers → enable Email + Google (add redirects <code>https://mycashculator.github.io/</code> + <code>https://hi-mavis.github.io/mycashculator/</code>) → 4) Paste URL & anon key into <code>DEFAULT_SB_URL/KEY</code> in <code>index.html</code> and deploy. Visitors then just Sign in — no setup.</div>
 </div>
 <div class="kicker">Storage</div><div class="card" style="padding:14px"><div class="inline-note">localStorage key <code>btt_v1</code> • offline cache + cloud backup when logged in.</div><div style="margin-top:10px" class="split"><button id="wipeBtn" class="btn small" type="button">Clear local data</button><button id="forcePushBtn" class="btn small" type="button" style="display:none">Force push local → cloud</button></div></div>
 </section>
@@ -151,7 +151,7 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
 (function(){
 const KEY='btt_v1';
 const SB_CONFIG_KEY='mcc_supabase_config';
-// Shared Supabase project for hi-mavis.github.io/mycashculator
+// Shared Supabase project for mycashculator.github.io (was hi-mavis.github.io/mycashculator)
 // Fill these with your project's URL + anon key (anon is public, safe for GitHub Pages due to RLS)
 // Get them from Supabase Dashboard → Project Settings → API
 const DEFAULT_SB_URL = ''; // e.g. 'https://abcdefgh.supabase.co'
