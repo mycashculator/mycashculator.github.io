@@ -60,11 +60,16 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
 @keyframes popIn{from{transform:translateY(4px) scale(.98);opacity:.6}to{transform:none;opacity:1}}
 #askCancel,#askOk{pointer-events:auto;position:relative;z-index:2}
 @media(max-width:600px){.recurring-sentence{flex-wrap:wrap !important}}
+<style>
+#authMount{display:flex;align-items:center;gap:8px}
+#authSheet{max-width:420px}
+.auth-row{display:grid;gap:10px}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
 <div data-generated-space-root="" data-generated-space-slug="budget-and-timesheet-tracker" style="display:none"></div>
-<header class="topbar"><div class="wrap topbar-inner"><div class="brand"><div class="mark">◐</div><div><div style="font-weight:750;font-size:14px">MyCashculator</div><div style="font-size:11px;color:#6b7287">local • offline</div></div></div><div><button id="exportBtn" class="btn small" type="button">Export</button></div></div></header>
+<header class="topbar"><div class="wrap topbar-inner"><div class="brand"><div class="mark">◐</div><div><div style="font-weight:750;font-size:14px">MyCashculator</div><div id="syncStatus" style="font-size:11px;color:#6b7287">local • offline</div></div></div><div style="display:flex;align-items:center;gap:8px"><div id="authMount" style="display:flex;align-items:center;gap:8px"></div><button id="exportBtn" class="btn small" type="button">Export</button></div></div></header>
 <main class="wrap">
 <section id="view-dashboard" class="view active">
 <div class="section-head"><div><h2>Dashboard</h2><div class="sub"><span id="dashMonth">This month</span> • MTD overview</div></div><div class="split"><button id="prevMonth" class="btn small" type="button">‹</button><button id="nextMonth" class="btn small" type="button">›</button></div></div>
@@ -103,7 +108,30 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
 <input type="hidden" id="st_id"/><div class="form-grid cols2"><div class="field"><label>Purpose</label><input id="st_purpose" class="input" placeholder="Tax" /></div><div class="field"><label>Saving rule</label><div class="recurring-sentence" style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 12px;font-size:14px"><span style="font-weight:700">Save</span><input id="st_value" class="input" type="number" step="0.1" min="0" placeholder="25" style="width:96px;padding:8px 10px;border-radius:10px"/><select id="st_mode" class="select" style="width:auto;min-width:120px;padding:8px 10px;border-radius:10px"><option value="percent">% of</option><option value="amount">amount of</option></select><span style="color:var(--muted);font-weight:600">each income</span></div></div></div>
 <div class="split" style="margin-top:12px"><button class="btn primary small" id="st_save" type="button">Save</button><button class="btn small" id="st_cancel" type="button">Cancel</button><button class="btn small" id="st_delete" type="button" style="display:none;margin-left:auto">Delete</button></div>
 </div></div>
-<div class="kicker">Storage</div><div class="card" style="padding:14px"><div class="inline-note">localStorage key <code>btt_v1</code> • offline on GitHub Pages.</div><div style="margin-top:10px"><button id="wipeBtn" class="btn small" type="button">Clear sample data</button></div></div>
+<div class="kicker">Cloud sync (Supabase)</div>
+<div class="card" style="padding:14px" id="cloudSyncCard">
+<div class="split" style="justify-content:space-between;margin-bottom:10px"><strong style="font-size:13px">☁️ Multi-device sync</strong><span id="cloudBadge" class="badge gray">offline</span></div>
+<div id="cloudSetup" style="display:grid;gap:10px">
+  <div class="inline-note">Free backend: Supabase (Postgres + Auth). Login with Email or Google to sync across devices. Data stays in your Supabase project with Row Level Security.</div>
+  <div class="form-grid cols2"><div class="field"><label>Supabase URL</label><input id="sb_url" class="input" placeholder="https://xyz.supabase.co"/></div><div class="field"><label>Anon key</label><input id="sb_key" class="input" placeholder="eyJ..." type="password"/></div></div>
+  <div class="split"><button id="sb_save" class="btn small primary" type="button">Save & connect</button><button id="sb_clear" class="btn small" type="button">Clear</button><span class="inline-note">stored locally in browser</span></div>
+  <div id="sb_hint" class="inline-note" style="padding:8px;background:#f8f8fb;border:1px solid var(--line);border-radius:10px;display:none"></div>
+</div>
+<div id="authPanel" style="display:grid;gap:10px;margin-top:12px;border-top:1px solid var(--line);padding-top:12px">
+  <div id="authLoggedOut" style="display:grid;gap:10px">
+    <div class="form-grid cols2"><div class="field"><label>Email</label><input id="auth_email" class="input" type="email" placeholder="you@example.com"/></div><div class="field"><label>Password</label><input id="auth_pass" class="input" type="password" placeholder="••••••••"/></div></div>
+    <div class="split"><button id="btnSignIn" class="btn primary small" type="button">Sign in</button><button id="btnSignUp" class="btn small" type="button">Sign up</button><button id="btnGoogle" class="btn small" type="button">Google</button></div>
+    <div id="authMsg" class="inline-note"></div>
+  </div>
+  <div id="authLoggedIn" style="display:none;gap:10px">
+    <div class="inline-note">Signed in as <strong id="authEmailDisplay"></strong></div>
+    <div class="split"><button id="btnSyncPush" class="btn small primary" type="button">Push to cloud</button><button id="btnSyncPull" class="btn small" type="button">Pull from cloud</button><button id="btnSignOut" class="btn small" type="button">Sign out</button></div>
+    <div id="syncMsg" class="inline-note"></div>
+  </div>
+</div>
+<div class="inline-note" style="margin-top:10px">Setup: 1) Create free project at supabase.com → 2) Run SQL in <code>supabase.sql</code> → 3) Enable Email + Google in Auth → Providers → 4) Paste URL & anon key above.</div>
+</div>
+<div class="kicker">Storage</div><div class="card" style="padding:14px"><div class="inline-note">localStorage key <code>btt_v1</code> • offline cache + cloud backup when logged in.</div><div style="margin-top:10px" class="split"><button id="wipeBtn" class="btn small" type="button">Clear local data</button><button id="forcePushBtn" class="btn small" type="button" style="display:none">Force push local → cloud</button></div></div>
 </section>
 </main>
 <nav class="tabbar"><div class="tabbar-inner"><button class="tabbtn active" data-tab="dashboard" type="button"><span class="ico">◈</span>Dash</button><button class="tabbtn" data-tab="timesheet" type="button"><span class="ico">◑</span>Time</button><button class="tabbtn" data-tab="settings" type="button"><span class="ico">⚙</span>Settings</button></div></nav>
@@ -122,10 +150,102 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
 <script>
 (function(){
 const KEY='btt_v1';
+const SB_CONFIG_KEY='mcc_supabase_config';
 const $=s=>document.querySelector(s); const $$=s=>Array.from(document.querySelectorAll(s));
+// --- Supabase Cloud Sync ---
+let supabaseClient=null, currentUser=null, syncDebounce=null, isRestoring=false;
+function getSbConfig(){ try{ const raw=localStorage.getItem(SB_CONFIG_KEY); if(raw) return JSON.parse(raw);}catch(e){} return {url: localStorage.getItem('sb_url')||'', key: localStorage.getItem('sb_key')||''}; }
+function setSbConfig(url,key){ localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({url,key})); localStorage.setItem('sb_url',url); localStorage.setItem('sb_key',key); }
+function clearSbConfig(){ localStorage.removeItem(SB_CONFIG_KEY); localStorage.removeItem('sb_url'); localStorage.removeItem('sb_key'); }
+function updateCloudBadge(text, cls){ const b=$('#cloudBadge'); if(b){ b.textContent=text; b.className='badge '+ (cls||'gray'); } const s=$('#syncStatus'); if(s) s.textContent=text; }
+function updateAuthUI(state){
+  const loggedIn = !!currentUser;
+  const out=$('#authLoggedOut'), inn=$('#authLoggedIn');
+  if(out) out.style.display = loggedIn ? 'none' : 'grid';
+  if(inn) inn.style.display = loggedIn ? 'grid' : 'none';
+  const disp=$('#authEmailDisplay'); if(disp) disp.textContent = currentUser?.email||'';
+  const mount=$('#authMount');
+  if(mount){
+    if(!supabaseClient){ mount.innerHTML='<span class="inline-note">cloud off</span><button class="btn small primary" onclick="document.querySelector(\'[data-tab=settings]\').click()">Setup</button>'; }
+    else if(loggedIn){ mount.innerHTML='<span class="badge green">'+esc(currentUser.email)+'</span><button id="topSignOut" class="btn small" type="button">Sign out</button>'; setTimeout(()=>$('#topSignOut')?.addEventListener('click', doSignOut),0); }
+    else { mount.innerHTML='<button id="topSignIn" class="btn small primary" type="button">Sign in</button>'; setTimeout(()=>$('#topSignIn')?.addEventListener('click',()=>{document.querySelector(\'[data-tab=settings]\').click(); setTimeout(()=>$('#auth_email')?.focus(),300)}),0); }
+  }
+  const badge = supabaseClient ? (loggedIn ? 'cloud • '+currentUser.email : 'ready • sign in') : 'offline';
+  updateCloudBadge(badge, loggedIn ? 'green' : 'gray');
+  const forceBtn=$('#forcePushBtn'); if(forceBtn) forceBtn.style.display = loggedIn ? 'inline-flex' : 'none';
+}
+async function doSignOut(){ if(supabaseClient) await supabaseClient.auth.signOut(); currentUser=null; updateAuthUI(); const m=$('#authMsg'); if(m) m.textContent='Signed out'; }
+function scheduleCloudSave(){
+  if(!supabaseClient || !currentUser || isRestoring) return;
+  clearTimeout(syncDebounce);
+  syncDebounce=setTimeout(async()=>{
+    try{
+      const payload={ user_id: currentUser.id, data: state, updated_at: new Date().toISOString() };
+      const {error}=await supabaseClient.from('app_state').upsert(payload, {onConflict:'user_id'});
+      if(error) throw error;
+      const msg=$('#syncMsg')||$('#syncStatus'); if(msg) msg.textContent='✓ Synced '+new Date().toLocaleTimeString();
+      updateCloudBadge('✓ synced '+new Date().toLocaleTimeString().slice(0,5), 'green');
+    }catch(e){
+      const msg=$('#syncMsg')||$('#syncStatus'); if(msg) msg.textContent='Sync failed: '+e.message;
+      updateCloudBadge('sync failed','red');
+    }
+  },900);
+}
+async function loadFromCloud(){
+  if(!supabaseClient || !currentUser) return;
+  isRestoring=true;
+  try{
+    const {data, error}=await supabaseClient.from('app_state').select('data, updated_at').eq('user_id', currentUser.id).single();
+    if(error && error.code!=='PGRST116') throw error;
+    if(data && data.data){
+      const cloud=data.data;
+      // merge: replace state with cloud (cloud is source of truth for multi-device)
+      state={...structuredClone(defaults), ...cloud, employers: cloud.employers||[], timeEntries: cloud.timeEntries||[], budgetEntries: cloud.budgetEntries||[], settlements: cloud.settlements||[], recurringCosts: cloud.recurringCosts||[], savingTargets: cloud.savingTargets||[], settlementMode: cloud.settlementMode||'monthly', monthCursor: cloud.monthCursor||state.monthCursor, calendarSelected: cloud.calendarSelected||null};
+      localStorage.setItem(KEY, JSON.stringify(state));
+      renderAll();
+      const msg=$('#syncMsg'); if(msg) msg.textContent='Pulled from cloud • '+ new Date(data.updated_at).toLocaleString();
+      updateCloudBadge('pulled '+ new Date(data.updated_at).toLocaleDateString(), 'green');
+    } else {
+      // no remote row -> push local
+      scheduleCloudSave();
+      const msg=$('#syncMsg'); if(msg) msg.textContent='No cloud data — pushed local copy';
+    }
+  }catch(e){
+    const msg=$('#syncMsg'); if(msg) msg.textContent='Pull failed: '+e.message;
+  } finally { isRestoring=false; }
+}
+async function initSupabase(){
+  const cfg=getSbConfig();
+  const urlInput=$('#sb_url'), keyInput=$('#sb_key');
+  if(urlInput) urlInput.value=cfg.url||'';
+  if(keyInput) keyInput.value=cfg.key||'';
+  const hint=$('#sb_hint');
+  if(!cfg.url || !cfg.key){
+    supabaseClient=null; currentUser=null; updateAuthUI('not-configured');
+    if(hint){ hint.style.display='block'; hint.textContent='Not configured — paste Supabase URL & anon key above to enable sync. App works offline without it.'; hint.style.borderColor='#e9eaf0'; }
+    return;
+  }
+  if(!window.supabase){ if(hint){ hint.style.display='block'; hint.textContent='Supabase SDK not loaded (check internet)'; } return; }
+  try{
+    supabaseClient=window.supabase.createClient(cfg.url, cfg.key);
+    if(hint){ hint.style.display='block'; hint.textContent='Connected to '+cfg.url; hint.style.background='#e8f6f0'; hint.style.borderColor='#c6e9db'; }
+    const {data:{session}}=await supabaseClient.auth.getSession();
+    currentUser=session?.user||null;
+    updateAuthUI();
+    if(currentUser) await loadFromCloud();
+    supabaseClient.auth.onAuthStateChange(async(event, session)=>{
+      currentUser=session?.user||null;
+      updateAuthUI();
+      if(event==='SIGNED_IN' && currentUser) await loadFromCloud();
+    });
+  }catch(e){
+    if(hint){ hint.style.display='block'; hint.textContent='Connect failed: '+e.message; hint.style.background='#fef1f1'; hint.style.borderColor='#f3c5c2'; }
+    supabaseClient=null; updateAuthUI('error');
+  }
+}
 const defaults={displayCurrency:'EUR',employers:[],defaultEmployerId:null,timeEntries:[],budgetEntries:[],monthCursor:new Date().toISOString().slice(0,7),settlements:[],settlementMode:'monthly',recurringCosts:[],savingTargets:[],calendarSelected:null};
 function load(){try{const raw=localStorage.getItem(KEY);if(!raw) return structuredClone(defaults);const j=JSON.parse(raw);return {...structuredClone(defaults),...j, employers:j.employers||[],timeEntries:j.timeEntries||[],budgetEntries:j.budgetEntries||[],settlements:j.settlements||[],recurringCosts:j.recurringCosts||[],savingTargets:j.savingTargets||[],settlementMode:j.settlementMode||'monthly'} }catch(e){return structuredClone(defaults)}}
-function save(s){localStorage.setItem(KEY,JSON.stringify(s))}
+function save(s){localStorage.setItem(KEY,JSON.stringify(s)); try{scheduleCloudSave();}catch(e){} }
 let state=load();
 // migrate old shapes
 try{
@@ -618,6 +738,32 @@ function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v).rep
 
 renderAll();
 try{bindEmployerUI();bindSettingsRecurringUI();bindSettingsSavingUI();populateEmployerSelects();}catch(e){}
+setTimeout(initSupabase, 100);
+// auth handlers
+setTimeout(()=>{
+  const sbSave=$('#sb_save'); if(sbSave) sbSave.addEventListener('click', async()=>{
+    const url=$('#sb_url')?.value.trim()||''; const key=$('#sb_key')?.value.trim()||'';
+    if(!url || !key){ const h=$('#sb_hint'); if(h){h.style.display='block'; h.textContent='Both URL and anon key required'; h.style.background='#fef3c7';} return; }
+    setSbConfig(url,key); await initSupabase();
+  });
+  const sbClear=$('#sb_clear'); if(sbClear) sbClear.addEventListener('click',()=>{ clearSbConfig(); const u=$('#sb_url'); if(u) u.value=''; const k=$('#sb_key'); if(k) k.value=''; supabaseClient=null; currentUser=null; updateAuthUI(); const h=$('#sb_hint'); if(h){h.style.display='block'; h.textContent='Cleared — offline mode'; h.style.background='#f8f8fb';} });
+  const btnIn=$('#btnSignIn'); if(btnIn) btnIn.addEventListener('click', async()=>{
+    const email=$('#auth_email')?.value.trim()||'', pass=$('#auth_pass')?.value||'', msg=$('#authMsg'); if(!email||!pass){ if(msg) msg.textContent='Email and password required'; return; } if(!supabaseClient){ if(msg) msg.textContent='Configure Supabase first'; return; } if(msg) msg.textContent='Signing in...';
+    try{ const {error}=await supabaseClient.auth.signInWithPassword({email, password:pass}); if(error) throw error; if(msg) msg.textContent='Signed in ✓'; }catch(e){ if(msg) msg.textContent=e.message; }
+  });
+  const btnUp=$('#btnSignUp'); if(btnUp) btnUp.addEventListener('click', async()=>{
+    const email=$('#auth_email')?.value.trim()||'', pass=$('#auth_pass')?.value||'', msg=$('#authMsg'); if(!email||!pass){ if(msg) msg.textContent='Email and password required'; return; } if(!supabaseClient){ if(msg) msg.textContent='Configure Supabase first'; return; } if(msg) msg.textContent='Creating account...';
+    try{ const {error}=await supabaseClient.auth.signUp({email, password:pass}); if(error) throw error; if(msg) msg.textContent='Check email to confirm (if required) • Signed up ✓'; }catch(e){ if(msg) msg.textContent=e.message; }
+  });
+  const btnGoogle=$('#btnGoogle'); if(btnGoogle) btnGoogle.addEventListener('click', async()=>{
+    const msg=$('#authMsg'); if(!supabaseClient){ if(msg) msg.textContent='Configure Supabase first'; return; } try{ const {error}=await supabaseClient.auth.signInWithOAuth({provider:'google', options:{redirectTo: window.location.origin + window.location.pathname}}); if(error) throw error; }catch(e){ if(msg) msg.textContent=e.message; }
+  });
+  const btnOut=$('#btnSignOut'); if(btnOut) btnOut.addEventListener('click', doSignOut);
+  const btnPush=$('#btnSyncPush'); if(btnPush) btnPush.addEventListener('click', ()=>{ if(!currentUser){ const m=$('#syncMsg'); if(m) m.textContent='Not signed in'; return; } isRestoring=false; scheduleCloudSave(); const m=$('#syncMsg'); if(m) m.textContent='Pushing...'; setTimeout(()=>{if(m) m.textContent='Pushed ✓';},1200); });
+  const btnPull=$('#btnSyncPull'); if(btnPull) btnPull.addEventListener('click', loadFromCloud);
+  const forcePush=$('#forcePushBtn'); if(forcePush) forcePush.addEventListener('click', ()=>{ if(!currentUser) return; scheduleCloudSave(); });
+}, 400);
+
 })();
 </script>
 </body>
