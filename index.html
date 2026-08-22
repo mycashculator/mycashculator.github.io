@@ -307,7 +307,7 @@ try{
     return {id:t.id, purpose:purpose, customPurpose:customPurpose, mode:mode, value:value}
   });
 }catch(e){}
-if(!state.employers?.length && !(state.timeEntries?.length)){
+if(!state.employers?.length || !state.timeEntries?.length){ // fix blank dashboard on new host (mycashculator.github.io) – reseed if either empty
   state.employers=[{id:uid(),name:'Acme Studio',hourlyRate:65,currency:'EUR'}];
   state.defaultEmployerId=state.employers[0].id;
   state.displayCurrency='EUR';
@@ -329,6 +329,27 @@ if(!state.employers?.length && !(state.timeEntries?.length)){
     {id:uid(),purpose:'Trips',customPurpose:'',mode:'amount',value:120}
   ];
   save(state);
+}
+// repair blank state (e.g. user visited mycashculator.github.io and btt_v1 was saved as {"employers":[],"timeEntries":[]}) – ensure sample shows like hi-mavis
+if(!state.timeEntries?.length && !state.budgetEntries?.length && !state.recurringCosts?.length && !state.savingTargets?.length){
+  try{
+    const rawBTT = localStorage.getItem(KEY);
+    if(rawBTT){
+      const parsed = JSON.parse(rawBTT);
+      if(!parsed.timeEntries?.length && !parsed.budgetEntries?.length){
+        localStorage.removeItem(KEY);
+        // reload will reseed on next load, force immediate reseed now
+        state.employers=[{id:uid(),name:'Acme Studio',hourlyRate:65,currency:'EUR'}];
+        state.defaultEmployerId=state.employers[0].id;
+        state.displayCurrency='EUR';
+        state.timeEntries=[{id:uid(),date:todayISO(-2),employerId:state.employers[0].id,employerName:'Acme Studio',project:'Brand site',hours:6,rate:65,currency:'EUR',start:'09:00',end:'15:00'},{id:uid(),date:todayISO(-1),employerId:state.employers[0].id,employerName:'Acme Studio',project:'Revisions',hours:2.5,rate:65,currency:'EUR'},{id:uid(),date:todayISO(0),employerId:state.employers[0].id,employerName:'Acme Studio',project:'Menu edit',hours:1.5,rate:40,currency:'EUR'}];
+        state.budgetEntries=[{id:uid(),date:todayISO(0),type:'expense',category:'Software',amount:19,currency:'EUR',note:'Figma'},{id:uid(),date:todayISO(-2),type:'income',category:'Client Work',amount:400,currency:'EUR',note:'Retainer'}];
+        state.recurringCosts=[{id:uid(),name:'Rent',amount:900,currency:'EUR',scheduleType:'dom',day:1},{id:uid(),name:'Gym',amount:45,currency:'EUR',scheduleType:'dow',week:3,weekday:3}];
+        state.savingTargets=[{id:uid(),purpose:'Tax',customPurpose:'',mode:'percent',value:25},{id:uid(),purpose:'Trips',customPurpose:'',mode:'amount',value:120}];
+        save(state);
+      }
+    }
+  }catch(e){}
 }
 function uid(){return Math.random().toString(36).slice(2,9)}
 function todayISO(off=0){const d=new Date();d.setDate(d.getDate()+off);return d.toISOString().slice(0,10)}
