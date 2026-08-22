@@ -108,8 +108,8 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
 <input type="hidden" id="st_id"/><div class="form-grid cols2"><div class="field"><label>Purpose</label><input id="st_purpose" class="input" placeholder="Tax" /></div><div class="field"><label>Saving rule</label><div class="recurring-sentence" style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 12px;font-size:14px"><span style="font-weight:700">Save</span><input id="st_value" class="input" type="number" step="0.1" min="0" placeholder="25" style="width:96px;padding:8px 10px;border-radius:10px"/><select id="st_mode" class="select" style="width:auto;min-width:120px;padding:8px 10px;border-radius:10px"><option value="percent">% of</option><option value="amount">amount of</option></select><span style="color:var(--muted);font-weight:600">each income</span></div></div></div>
 <div class="split" style="margin-top:12px"><button class="btn primary small" id="st_save" type="button">Save</button><button class="btn small" id="st_cancel" type="button">Cancel</button><button class="btn small" id="st_delete" type="button" style="display:none;margin-left:auto">Delete</button></div>
 </div></div>
-<div class="kicker">Cloud sync (Supabase)</div>
-<div class="card" style="padding:14px" id="cloudSyncCard">
+<div class="kicker" id="cloudSyncKicker" style="display:none">Cloud sync (Supabase)</div>
+<div class="card" style="padding:14px;display:none" id="cloudSyncCard">
 <div class="split" style="justify-content:space-between;margin-bottom:10px"><strong style="font-size:13px">☁️ Multi-device sync</strong><span id="cloudBadge" class="badge gray">offline</span></div>
 <div id="cloudSetup" style="display:grid;gap:10px">
   <div class="inline-note">Free backend: Supabase (Postgres + Auth). Login with Email or Google to sync across devices. Data stays in your shared project with Row Level Security (users only see their own data).</div>
@@ -131,7 +131,8 @@ main{padding:16px 0 96px}.view{display:none}.view.active{display:block}
 </div>
 <div class="inline-note" style="margin-top:10px">Admin setup: 1) Create free project at supabase.com → 2) Run <code>supabase.sql</code> in SQL Editor → 3) Auth → Providers → enable Email + Google (add redirects <code>https://mycashculator.github.io/</code> + <code>https://hi-mavis.github.io/mycashculator/</code>) → 4) Paste URL & anon key into <code>DEFAULT_SB_URL/KEY</code> in <code>index.html</code> and deploy. Visitors then just Sign in — no setup.</div>
 </div>
-<div class="kicker">Storage</div><div class="card" style="padding:14px"><div class="inline-note">localStorage key <code>btt_v1</code> • offline cache + cloud backup when logged in.</div><div style="margin-top:10px" class="split"><button id="wipeBtn" class="btn small" type="button">Clear local data</button><button id="forcePushBtn" class="btn small" type="button" style="display:none">Force push local → cloud</button></div></div>
+<div class="kicker">Storage</div><div class="card" style="padding:14px"><div class="inline-note">localStorage key <code>btt_v1</code> • offline on GitHub Pages.</div><div style="margin-top:10px" class="split"><button id="wipeBtn" class="btn small" type="button">Clear sample data</button><button id="forcePushBtn" class="btn small" type="button" style="display:none">Force push local → cloud</button></div></div>
+<!-- Supabase stays loaded for mycash host, but hidden from default view to stay identical to hi-mavis. Enable by setting DEFAULT_SB_URL/KEY. -->
 </section>
 </main>
 <nav class="tabbar"><div class="tabbar-inner"><button class="tabbtn active" data-tab="dashboard" type="button"><span class="ico">◈</span>Dash</button><button class="tabbtn" data-tab="timesheet" type="button"><span class="ico">◑</span>Time</button><button class="tabbtn" data-tab="settings" type="button"><span class="ico">⚙</span>Settings</button></div></nav>
@@ -179,13 +180,25 @@ function updateAuthUI(state){
   const disp=$('#authEmailDisplay'); if(disp) disp.textContent = currentUser?.email||'';
   const mount=$('#authMount');
   if(mount){
-    if(!supabaseClient){ mount.innerHTML='<span class="inline-note">cloud off</span><button class="btn small primary" onclick="document.querySelector(\'[data-tab=settings]\').click()">Setup</button>'; }
+    // Keep header identical to hi-mavis (https://hi-mavis.github.io/mycashculator/) when offline/not signed in.
+    // Supabase stays functional in background, but header shows only Export like hi-mavis.
+    if(!supabaseClient){ mount.innerHTML=''; }
     else if(loggedIn){ mount.innerHTML='<span class="badge green">'+esc(currentUser.email)+'</span><button id="topSignOut" class="btn small" type="button">Sign out</button>'; setTimeout(()=>$('#topSignOut')?.addEventListener('click', doSignOut),0); }
-    else { mount.innerHTML='<button id="topSignIn" class="btn small primary" type="button">Sign in</button>'; setTimeout(()=>$('#topSignIn')?.addEventListener('click',()=>{document.querySelector(\'[data-tab=settings]\').click(); setTimeout(()=>$('#auth_email')?.focus(),300)}),0); }
+    else { mount.innerHTML='<button id="topSignIn" class="btn small" type="button">Sign in</button>'; setTimeout(()=>$('#topSignIn')?.addEventListener('click',()=>{document.querySelector(\'[data-tab=settings]\').click(); setTimeout(()=>$('#auth_email')?.focus(),300)}),0); }
   }
-  const badge = supabaseClient ? (loggedIn ? 'cloud • '+currentUser.email : 'ready • sign in') : 'offline';
+  // Mirror hi-mavis header text when offline: "local • offline"
+  const badge = supabaseClient ? (loggedIn ? 'cloud • '+currentUser.email : 'local • offline') : 'local • offline';
   updateCloudBadge(badge, loggedIn ? 'green' : 'gray');
   const forceBtn=$('#forcePushBtn'); if(forceBtn) forceBtn.style.display = loggedIn ? 'inline-flex' : 'none';
+  // Keep Settings view identical to hi-mavis by default: collapse cloud card when offline/not signed in
+  const cloudCard=$('#cloudSyncCard'); const cloudKicker=document.getElementById('cloudSyncKicker');
+  if(cloudCard){
+    const shouldHide = !supabaseClient && !loggedIn;
+    // hide the kicker + card to match hi-mavis (no cloud UI) while keeping logic loaded
+    if(cloudKicker) cloudKicker.style.display = shouldHide ? 'none' : '';
+    // when hidden, still keep in DOM for initSupabase but not visible
+    cloudCard.style.display = shouldHide ? 'none' : '';
+  }
 }
 async function doSignOut(){ if(supabaseClient) await supabaseClient.auth.signOut(); currentUser=null; updateAuthUI(); const m=$('#authMsg'); if(m) m.textContent='Signed out'; }
 function scheduleCloudSave(){
@@ -236,7 +249,7 @@ async function initSupabase(){
   const usingDefault = !localStorage.getItem(SB_CONFIG_KEY) && !localStorage.getItem('sb_url') && DEFAULT_SB_URL && DEFAULT_SB_KEY;
   if(!cfg.url || !cfg.key){
     supabaseClient=null; currentUser=null; updateAuthUI('not-configured');
-    if(hint){ hint.style.display='block'; hint.textContent='Not configured — add DEFAULT_SB_URL/KEY in index.html or paste Supabase URL & anon key above. App works offline without it.'; hint.style.borderColor='#e9eaf0'; }
+    if(hint){ hint.style.display='none'; } // keep Settings identical to hi-mavis when offline (no hint)
     return;
   }
   if(!window.supabase){ if(hint){ hint.style.display='block'; hint.textContent='Supabase SDK not loaded (check internet)'; } return; }
